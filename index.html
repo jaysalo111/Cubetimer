@@ -39,6 +39,7 @@ nav button{flex:1;border:0;background:none;padding:12px 0;color:var(--mu);border
 input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;width:100%;user-select:text;-webkit-user-select:text}
 .srow{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--ln)}.srow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srow button{font-size:.8rem;padding:5px 10px}
 .row .x{padding:2px 10px;font-size:.8rem;color:var(--mu)}#scr{white-space:pre-line}#mc{max-height:85vh;overflow:auto}
+.fbtn{display:inline-block;background:var(--a1);color:#0b0e12;border-radius:999px;padding:7px 16px;cursor:pointer;font-weight:700}
 textarea{width:100%;height:120px;border-radius:12px;user-select:text;-webkit-user-select:text}
 body[data-s="Liquid Glass"] :is(.card,#scr,nav,.chips button,.acts button,select){background:color-mix(in srgb,var(--card) 35%,transparent);backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);border-color:#ffffff33;box-shadow:inset 0 1px 0 #ffffff40}
 body[data-s="Neon"] #time{filter:drop-shadow(0 0 12px var(--a1)) drop-shadow(0 0 28px var(--a2))}
@@ -175,19 +176,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-k],[data-a
  case'delS':{const n=Object.keys(D.ses)[+b.dataset.n];if(Object.keys(D.ses).length==1){b.textContent='Keep at least one';break}if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap to confirm';break}delete D.ses[n];if(D.sev)delete D.sev[n];if(D.cur==n){D.cur=Object.keys(D.ses)[0];if(D.sev&&D.sev[D.cur])S.ev=D.sev[D.cur]}save();sesModal();newScr();render();break}case'edit':edit(i);break;case'w':S.w[b.dataset.w]=!S.w[b.dataset.w];save();render();break;
  case'newSes':{const n='Session '+(Object.keys(D.ses).length+1);D.ses[n]=[];D.cur=n;save();render();break}
  case'clearSes':if(b.dataset.c){a.length=0;save();render()}else{b.dataset.c=1;b.textContent='Tap again to clear'}break;
- case'exp':modal(`<p>Copy this text and keep it somewhere safe.</p><textarea readonly>${JSON.stringify({S,D}).replace(/</g,'&lt;')}</textarea><button data-a="close">Close</button>`);break;
- case'imp':modal(`<p>Choose a backup file. Backups from this app and from Twisty Timer both work. Twisty Timer times are added as new sessions, and times already imported are skipped.</p><input type="file" id="if" accept=".txt,.json,.csv,text/plain"><p id="im" style="color:var(--a1)"></p><p>Or paste a backup:</p><textarea id="ib"></textarea><div class="chips"><button data-a="doImp">Import pasted text</button><button data-a="close">Close</button></div>`);break;
+ case'exp':modal(`<p>Save a backup file of all your sessions and settings. Restoring it later with Import replaces what's in the app.</p><div class="chips"><button data-a="dl">Save backup file</button><button data-a="close">Close</button></div><p id="im" style="color:var(--a1)"></p>`);break;
+ case'dl':{const u=URL.createObjectURL(new Blob([JSON.stringify({S,D})],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='CubeTimer_backup_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);$('#im').textContent='Saved. Check your Downloads folder.';break}
+ case'imp':modal(`<p>Pick a backup file from your phone. Backups from this app and from Twisty Timer both work, and times already imported are skipped.</p><div class="chips"><label class="fbtn" for="if">Choose file</label><button data-a="close">Close</button></div><input type="file" id="if" hidden><p id="im" style="color:var(--a1)"></p>`);break;
  case'doImp':runImp($('#ib').value)}});
 function csv(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==';'){r.push(f);f=''}else if(c=='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!='\r')f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 function importText(txt){txt=String(txt).replace(/^\uFEFF/,'').trim();
- if(txt[0]=='{'){const o=JSON.parse(txt);if(!o.D||!o.D.ses)throw 0;if(o.S)Object.assign(S,o.S);D=o.D;return'all'}
- const rows=csv(txt);if(!rows.length||rows[0][0]!='Puzzle')throw 0;const M={pyra:'pyram',mega:'minx'},seen={};let c=0,dup=0;D.sev=D.sev||{};
+ if(txt[0]=='{'){const o=JSON.parse(txt);if(!o.D||!o.D.ses)throw new Error('this is not a Cube Timer backup');if(o.S)Object.assign(S,o.S);D=o.D;return'all'}
+ if(!txt)throw new Error('the file came through empty');const rows=csv(txt);if(!rows.length||!/puzzle/i.test(rows[0][0]))throw new Error('unknown format, it starts with: '+txt.slice(0,40));const M={pyra:'pyram',mega:'minx'},seen={};let c=0,dup=0;D.sev=D.sev||{};
  rows.slice(1).forEach(f=>{if(f.length<6)return;const ev=M[f[0]]||f[0],nm=((EV.find(e=>e[0]==ev)||[0,f[0]])[1]+' '+f[1]).trim(),p=+f[5]||0,d=+f[3];
   if(!D.ses[nm]){D.ses[nm]=[];D.sev[nm]=ev}const s=seen[nm]||(seen[nm]=new Set(D.ses[nm].map(x=>x.d)));if(s.has(d)){dup++;return}s.add(d);
   D.ses[nm].push({t:Math.max(0,+f[2]-(p==1?2000:0)),p:p==2?2:p==1?1:0,s:f[4],d,e:ev});c++});
- Object.keys(seen).forEach(k=>D.ses[k].sort((x,y)=>x.d-y.d));if(!c&&!dup)throw 0;return c}
-function runImp(txt){let m;try{const r=importText(txt);save();applyTheme();newScr();render();m=r=='all'?'Backup restored.':r?`Added ${r} times. Open them from Sessions.`:'These times are already in the app.'}catch(_){m='That file could not be read. Choose a backup from this app or from Twisty Timer.'}if($('#im'))$('#im').textContent=m}
-document.addEventListener('change',e=>{if(e.target.id=='if'&&e.target.files[0]){$('#im').textContent='Importing…';e.target.files[0].text().then(runImp)}});
+ Object.keys(seen).forEach(k=>D.ses[k].sort((x,y)=>x.d-y.d));if(!c&&!dup)throw new Error('no times were found in it');return c}
+function runImp(txt){let m;try{const r=importText(txt);save();applyTheme();newScr();render();m=r=='all'?'Backup restored.':r?`Added ${r} times. Open them from Sessions.`:'These times are already in the app.'}catch(err){m='Import failed: '+(err&&err.message?err.message:'unknown format')+'.'}if($('#im'))$('#im').textContent=m}
+document.addEventListener('change',e=>{const f=e.target.id=='if'&&e.target.files[0];if(!f)return;$('#im').textContent='Importing '+f.name+' ('+Math.round(f.size/1024)+' KB)…';const r=new FileReader();r.onload=()=>{runImp(r.result);e.target.value=''};r.onerror=()=>{$('#im').textContent='Your phone did not let the app read that file. Try picking it from Downloads or the Files app.'};r.readAsText(f)});
 // starry sky
 const cv=$('#sky'),cx=cv.getContext('2d');let stars=[],skyRaf;const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function sky(){cancelAnimationFrame(skyRaf);cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;cv.style.width='100%';cv.style.height='100%';
