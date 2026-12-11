@@ -176,8 +176,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-k],[data-a
  case'newSes':{const n='Session '+(Object.keys(D.ses).length+1);D.ses[n]=[];D.cur=n;save();render();break}
  case'clearSes':if(b.dataset.c){a.length=0;save();render()}else{b.dataset.c=1;b.textContent='Tap again to clear'}break;
  case'exp':modal(`<p>Copy this text and keep it somewhere safe.</p><textarea readonly>${JSON.stringify({S,D}).replace(/</g,'&lt;')}</textarea><button data-a="close">Close</button>`);break;
- case'imp':modal(`<p>Paste a backup to replace your current data.</p><textarea id="ib"></textarea><div class="chips"><button data-a="doImp">Import</button><button data-a="close">Close</button></div>`);break;
- case'doImp':try{const o=JSON.parse($('#ib').value);if(!o.D||!o.D.ses)throw 0;Object.assign(S,o.S);D=o.D;save();applyTheme();modal('');render()}catch(_){$('#ib').value='That backup could not be read. Paste the full exported text.'}}});
+ case'imp':modal(`<p>Choose a backup file. Backups from this app and from Twisty Timer both work. Twisty Timer times are added as new sessions, and times already imported are skipped.</p><input type="file" id="if" accept=".txt,.json,.csv,text/plain"><p id="im" style="color:var(--a1)"></p><p>Or paste a backup:</p><textarea id="ib"></textarea><div class="chips"><button data-a="doImp">Import pasted text</button><button data-a="close">Close</button></div>`);break;
+ case'doImp':runImp($('#ib').value)}});
+function csv(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==';'){r.push(f);f=''}else if(c=='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!='\r')f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
+function importText(txt){txt=String(txt).replace(/^\uFEFF/,'').trim();
+ if(txt[0]=='{'){const o=JSON.parse(txt);if(!o.D||!o.D.ses)throw 0;if(o.S)Object.assign(S,o.S);D=o.D;return'all'}
+ const rows=csv(txt);if(!rows.length||rows[0][0]!='Puzzle')throw 0;const M={pyra:'pyram',mega:'minx'},seen={};let c=0,dup=0;D.sev=D.sev||{};
+ rows.slice(1).forEach(f=>{if(f.length<6)return;const ev=M[f[0]]||f[0],nm=((EV.find(e=>e[0]==ev)||[0,f[0]])[1]+' '+f[1]).trim(),p=+f[5]||0,d=+f[3];
+  if(!D.ses[nm]){D.ses[nm]=[];D.sev[nm]=ev}const s=seen[nm]||(seen[nm]=new Set(D.ses[nm].map(x=>x.d)));if(s.has(d)){dup++;return}s.add(d);
+  D.ses[nm].push({t:Math.max(0,+f[2]-(p==1?2000:0)),p:p==2?2:p==1?1:0,s:f[4],d,e:ev});c++});
+ Object.keys(seen).forEach(k=>D.ses[k].sort((x,y)=>x.d-y.d));if(!c&&!dup)throw 0;return c}
+function runImp(txt){let m;try{const r=importText(txt);save();applyTheme();newScr();render();m=r=='all'?'Backup restored.':r?`Added ${r} times. Open them from Sessions.`:'These times are already in the app.'}catch(_){m='That file could not be read. Choose a backup from this app or from Twisty Timer.'}if($('#im'))$('#im').textContent=m}
+document.addEventListener('change',e=>{if(e.target.id=='if'&&e.target.files[0]){$('#im').textContent='Importing…';e.target.files[0].text().then(runImp)}});
 // starry sky
 const cv=$('#sky'),cx=cv.getContext('2d');let stars=[],skyRaf;const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function sky(){cancelAnimationFrame(skyRaf);cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;cv.style.width='100%';cv.style.height='100%';
